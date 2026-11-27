@@ -164,6 +164,8 @@ async def _search_shopify(
     )
     offers: list[ProductOffer] = []
     for p in products:
+        if not p.get("available", True):
+            continue
         title = html.unescape((p.get("title") or "").strip())
         if not title:
             continue
@@ -221,6 +223,8 @@ async def _search_woocommerce(
     r.raise_for_status()
     offers: list[ProductOffer] = []
     for p in r.json():
+        if not p.get("is_in_stock", True):
+            continue
         title = html.unescape((p.get("name") or "").strip())
         if not title:
             continue
@@ -271,6 +275,8 @@ async def _search_monge(client: httpx.AsyncClient, query: str) -> list[ProductOf
     r.raise_for_status()
     offers: list[ProductOffer] = []
     for hit in r.json().get("hits", []):
+        if not hit.get("in_stock", 1):
+            continue
         title = (hit.get("name") or "").strip()
         if not title:
             continue
@@ -363,6 +369,8 @@ async def _search_adobe_livesearch(
     offers: list[ProductOffer] = []
     for entry in items:
         pv = entry.get("productView") or {}
+        if not pv.get("inStock", True):
+            continue
         title = (pv.get("name") or "").strip()
         if not title:
             continue
@@ -431,6 +439,8 @@ async def _search_magento_graphql(
     items = r.json().get("data", {}).get("products", {}).get("items", [])
     offers: list[ProductOffer] = []
     for item in items:
+        if item.get("stock_status", "IN_STOCK") != "IN_STOCK":
+            continue
         title = (item.get("name") or "").strip()
         if not title:
             continue
@@ -473,6 +483,8 @@ async def _search_magento_html(
     soup = BeautifulSoup(r.text, "html.parser")
     offers: list[ProductOffer] = []
     for card in soup.select(".product-item-info"):
+        if card.select_one(".stock.unavailable") or "agotado" in card.get_text(" ", strip=True).lower():
+            continue
         link_el = card.select_one("a.product-item-link")
         if not link_el:
             continue
@@ -528,6 +540,8 @@ async def _search_unimart(client: httpx.AsyncClient, query: str) -> list[Product
             if card and card.parent and "₡" not in card.get_text():
                 card = card.parent
         card_text = card.get_text(" ", strip=True) if card else ""
+        if "agotado" in card_text.lower() or "sin existencias" in card_text.lower():
+            continue
         prices = [_parse_crc_text(m) for m in re.findall(r"₡\s*[\d,\.]+", card_text)]
         prices = [p for p in prices if p is not None]
         if not prices:
